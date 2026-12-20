@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shot Coach</title>
+<meta name="theme-color" content="#1a110c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{color-scheme:dark;--bg:#1a110c;--card:#261a13;--line:#3a2a20;--ink:#f6ecdf;--mute:#b9a593;--crema:#e2a45a;--sour:#c8d24b;--sweet:#f0a33a;--bitter:#8a4a2c;--hot:#ff5d4a;--ok:#9fd36a;--tbox:#e2a45a;--sbox:#6fd3c1}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+main{max-width:560px;margin:0 auto;padding:max(12px,env(safe-area-inset-top)) 14px 96px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+h1{font-size:22px;line-height:1.1;margin:0;font-weight:800}
+h2{font-size:18px;margin:0 0 10px}
+.chip{font-size:13px;padding:4px 10px;border-radius:99px;background:var(--card);border:1px solid var(--line);color:var(--mute);white-space:nowrap}
+.chip.good{color:var(--ok);border-color:#4a6a2c}.chip.warn{color:var(--crema);border-color:#6a4a2c}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
+.view{display:none}.view.on{display:block}
+label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
+input,select,textarea{width:100%;font:16px system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:11px}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--crema);outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.full{grid-column:1/-1}
+button{font:600 16px system-ui,sans-serif;min-height:48px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px 14px;cursor:pointer}
+button.main{background:var(--crema);color:#1a110c;border:0;font-weight:800}
+button.stop{background:var(--hot);color:#fff;border:0;font-weight:800}
+button.sel{border-color:var(--crema);color:var(--crema)}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>button{flex:1}
+.gauge svg{width:100%;display:block}
+.readout{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;margin-top:-4px}
+.big{font-size:42px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.small{font-size:13px;color:var(--mute)}
+.verdict{text-align:center;font-size:21px;font-weight:800;margin:10px 0 2px;min-height:32px}
+.bars{display:grid;gap:7px;margin-top:10px}
+.bar{display:grid;grid-template-columns:60px minmax(0,1fr) 30px;align-items:center;gap:8px;font-size:13px}
+.bar i{display:block;height:10px;border-radius:9px;background:var(--line);overflow:hidden}
+.bar b{display:block;height:100%;border-radius:9px;transition:width .2s}
+.flash{animation:fl .45s infinite alternate}@keyframes fl{to{background:#ff5d4a44}}
+.stage{position:relative;border-radius:14px;overflow:hidden;background:#000;touch-action:none;user-select:none}
+.stage video{width:100%;display:block}
+.stage .box{position:absolute;border:2px solid var(--tbox);border-radius:6px;pointer-events:none}
+.stage .box.s{border-color:var(--sbox)}
+.stage .box span{position:absolute;left:0;top:-1px;transform:translateY(-100%);font-size:12px;font-weight:700;padding:1px 6px;border-radius:6px 6px 0 0;background:var(--tbox);color:#1a110c;white-space:nowrap}
+.stage .box.s span{background:var(--sbox)}
+.stage .hint{position:absolute;left:8px;right:8px;bottom:8px;font-size:13px;background:#000a;padding:6px 10px;border-radius:10px;text-align:center}
+.live{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px}
+.live .chip b{color:var(--ink);font-variant-numeric:tabular-nums}
+.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px max(8px,env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom))}
+.tabs button{flex:1;border:0;background:none;color:var(--mute);font-size:15px}
+.tabs button.on{color:var(--crema)}
+.shot{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:12px 0;border-top:1px solid var(--line)}
+.shot:first-child{border-top:0}
+.tip{background:#e2a45a1f;border:1px solid #e2a45a55;border-radius:14px;padding:12px 14px;margin-bottom:12px}
+.tip strong{color:var(--crema)}
+input[type=range]{padding:0;accent-color:var(--crema);height:44px}
+.scale{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+.taste{display:grid;gap:10px}
+.taste button{min-height:58px;font-size:18px}
+.result{text-align:center;margin:4px 0 14px}
+.result .big{font-size:46px}
+.seg{display:flex;gap:8px}.seg>button{flex:1}
+.prev{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 10px;align-items:center;margin-top:10px}
+.prev canvas{height:40px;max-width:180px;background:#000;border-radius:6px;image-rendering:pixelated}
+details summary{cursor:pointer;color:var(--mute);font-size:14px;padding:6px 0}
+.note{font-size:14px;color:var(--mute);text-align:center;margin:8px 0 0}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Shot Coach</h1><span class="chip" id="ageChip">Set roast date</span></header>
+
+<!-- BREW -->
+<section class="view on" id="v-brew">
+  <div class="card gauge" id="gaugeCard">
+    <svg viewBox="0 0 300 170" aria-label="Flavor gauge">
+      <defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#c8d24b"/><stop offset=".5" stop-color="#f0a33a"/><stop offset="1" stop-color="#7a3a20"/></linearGradient></defs>
+      <path d="M30 150 A120 120 0 0 1 270 150" fill="none" stroke="url(#g)" stroke-width="22" stroke-linecap="round"/>
+      <path id="zone" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="4" stroke-linecap="round"/>
+      <text x="22" y="168" font-size="12" fill="currentColor" opacity=".7">Sour</text>
+      <text x="150" y="20" font-size="12" fill="currentColor" opacity=".7" text-anchor="middle">Sweet</text>
+      <text x="278" y="168" font-size="12" fill="currentColor" opacity=".7" text-anchor="end">Bitter</text>
+      <g id="needle"><line x1="150" y1="150" x2="150" y2="48" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><circle cx="150" cy="150" r="10" fill="currentColor"/></g>
+    </svg>
+    <div class="verdict" id="verdict">Starting camera</div>
+    <div class="readout">
+      <div><div class="big" id="tTime">0.0</div><div class="small" id="tLabel">seconds</div></div>
+      <div><div class="big" id="tWeight">0.0</div><div class="small" id="wLabel">grams</div></div>
+      <div><div class="big" id="tTarget">47</div><div class="small">stop at g</div></div>
+    </div>
+    <div class="bars" id="bars"></div>
+  </div>
+  <div class="card" id="brewCamCard">
+    <div id="brewSlot"></div>
+    <div class="live" id="brewLive"></div>
+  </div>
+  <div class="row" id="ctrl"></div>
+  <p class="note" id="modeNote"></p>
+</section>
+
+<!-- RATE -->
+<section class="view" id="v-rate">
+  <div class="card">
+    <div class="result"><div class="big" id="resW">0.0 g</div><div class="small" id="resT">in 0 s</div></div>
+    <h2 style="text-align:center">How did it taste?</h2>
+    <div class="taste" id="tasteBtns">
+      <button data-t="-2">Very sour</button>
+      <button data-t="-1">Sour</button>
+      <button data-t="0" class="main">Just right</button>
+      <button data-t="1">Bitter</button>
+      <button data-t="2">Very bitter</button>
+    </div>
+    <details style="margin-top:12px">
+      <summary>Fix the numbers or add notes</summary>
+      <div class="grid" style="margin-top:8px">
+        <div><label for="rYield">Espresso weight (g)</label><input id="rYield" type="number" inputmode="decimal" step="0.1"></div>
+        <div><label for="rTime">Shot time (s)</label><input id="rTime" type="number" inputmode="decimal" step="0.1"></div>
+        <div class="full"><label for="rSweet">Sweetness</label>
+          <input id="rSweet" type="range" min="1" max="5" step="1" value="3">
+          <div class="scale"><span>None</span><span>Some</span><span>Lots</span></div></div>
+        <div><label for="rGrind">Grind setting</label><input id="rGrind" type="text"></div>
+        <div><label for="rDose">Dose (g)</label><input id="rDose" type="number" inputmode="decimal" step="0.1"></div>
+        <div class="full"><label for="rNotes">Notes</label><textarea id="rNotes" rows="2" placeholder="Chocolatey, thin body, channeled"></textarea></div>
+      </div>
+    </details>
+    <div class="row" style="margin-top:12px"><button id="skipBtn">Don't save this shot</button></div>
+  </div>
+</section>
+
+<!-- SHOTS -->
+<section class="view" id="v-shots">
+  <div class="tip" id="tip" hidden></div>
+  <div class="card"><h2 id="shotsTitle">Shots</h2><div id="shotList"><p class="small">No shots yet. Pull one and rate it.</p></div></div>
+  <div class="row"><button id="exportBtn">Save a backup</button><button id="importBtn">Load a backup</button></div>
+  <input type="file" id="importFile" accept="application/json" hidden>
+</section>
+
+<!-- SETUP -->
+<section class="view" id="v-setup">
+  <div class="card">
+    <h2>Camera</h2>
+    <p class="small" id="camNote" style="margin-top:0">Prop your phone so it sees both the machine's timer and the scale. Then pick a box below and drag over those numbers on the picture.</p>
+    <div id="setupSlot"></div>
+    <div class="seg" style="margin-top:10px">
+      <button id="drawT" class="sel">Draw timer box</button>
+      <button id="drawS">Draw scale box</button>
+    </div>
+    <div class="grid" style="margin-top:12px">
+      <div><label for="tStyle">Timer digits</label><select id="tStyle"><option value="auto">Detect</option><option value="lit">Glowing on dark</option><option value="dark">Dark on light</option></select></div>
+      <div><label for="sStyle">Scale digits</label><select id="sStyle"><option value="auto">Detect</option><option value="lit">Glowing on dark</option><option value="dark">Dark on light</option></select></div>
+      <div class="full" id="zoomWrap" hidden><label for="zoom">Zoom</label><input id="zoom" type="range" min="1" max="1" step="0.1" value="1"></div>
+    </div>
+    <div class="prev">
+      <canvas id="pvT" width="10" height="10"></canvas><div class="small">Timer reads <b id="rdT" style="color:var(--ink)">-</b></div>
+      <canvas id="pvS" width="10" height="10"></canvas><div class="small">Scale reads <b id="rdS" style="color:var(--ink)">-</b></div>
+    </div>
+    <p class="small">The black and white strips show what the app sees. Each number should be clean white on black. If it isn't, move closer, cut glare, or change the digit type.</p>
+    <div class="row"><button id="clearT">Remove timer box</button><button id="clearS">Remove scale box</button></div>
+  </div>
+  <div class="card">
+    <h2>Beans and recipe</h2>
+    <div class="grid">
+      <div class="full"><label for="sBean">Beans</label><input id="sBean" type="text" list="beanList" placeholder="Onyx Monarch"><datalist id="beanList"><option value="Onyx Monarch"></option></datalist></div>
+      <div class="full"><button id="presetBtn" type="button" style="width:100%">Use Onyx's Monarch recipe: 19 g in, 47 g out, about 23 to 25 s</button></div>
+      <div><label for="sRoast">Roast date</label><input id="sRoast" type="date"></div>
+      <div><label for="sGrind">Grind setting</label><input id="sGrind" type="text" placeholder="e.g. 12"></div>
+      <div><label for="sDose">Dose (g)</label><input id="sDose" type="number" inputmode="decimal" step="0.1" value="19"></div>
+      <div><label for="sYield">Target espresso (g)</label><input id="sYield" type="number" inputmode="decimal" step="0.5" value="47"></div>
+      <div><label for="sTime">Target time (s)</label><input id="sTime" type="number" inputmode="decimal" step="1" value="25"></div>
+      <div><label for="sDrip">First drips at (s)</label><input id="sDrip" type="number" inputmode="decimal" step="0.5" value="5"></div>
+      <div class="full"><label for="sMachine">Machine</label><input id="sMachine" type="text" placeholder="Your machine"></div>
+    </div>
+    <p class="small">Ratio <span id="ratio">1:2.5</span>. This is the starting point. During each shot the app moves the stop point (up to 20% either way) based on how fast that shot is running, and your taste ratings fine-tune it.</p>
+    <div class="row"><button class="main" id="setupSave">Save</button></div>
+  </div>
+</section>
+</main>
+
+<div id="stageHome" hidden>
+  <div class="stage" id="stage">
+    <video id="video" playsinline muted autoplay></video>
+    <div class="box" id="boxT" hidden><span>Timer</span></div>
+    <div class="box s" id="boxS" hidden><span>Scale</span></div>
+    <div class="hint" id="stageHint" hidden></div>
+  </div>
+</div>
+
+<nav class="tabs">
+  <button data-v="brew" class="on">Brew</button>
+  <button data-v="shots">Shots</button>
+  <button data-v="setup">Setup</button>
+</nav>
+
+<script src="core.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const LS='shotcoach.v1';
+const {readDisplay,ShotTracker}=window.ShotCore;
+
+// ---------- state ----------
+let S={bean:'Onyx Monarch',roast:'',grind:'',dose:19,yield:47,ttime:25,drip:5,machine:'',flow:null,afterDrip:null,
+  boxes:{timer:null,scale:null},style:{timer:'auto',scale:'auto'},zoom:1,shots:[]};
+try{const old=JSON.parse(localStorage.getItem(LS)||'{}');Object.assign(S,old);S.boxes=Object.assign({timer:null,scale:null},old.boxes||{});S.style=Object.assign({timer:'auto',scale:'auto'},old.style||{});
+  if(!old.boxes){const b=JSON.parse(localStorage.getItem(LS+'.box')||'null');if(b)S.boxes.scale=b}}catch(e){}
+const save=()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}};
+
+// ---------- flavor model ----------
+function ageDays(){if(!S.roast)return null;const [y,m,d]=S.roast.split('-').map(Number);const r=new Date(y,m-1,d),n=new Date();n.setHours(0,0,0,0);return Math.round((n-r)/864e5)}
+function ageShift(){const a=ageDays();if(a==null)return 0;if(a<5)return -.06;if(a>35)return .06;if(a>25)return .03;return 0}
+function center(){return S.yield/Math.max(S.dose,1)}
+// 1.0 = target yield at target time (the sweet spot)
+function timeFactor(t){return clamp(Math.pow(Math.max(t,6)/S.ttime,.35),.85,1.2)}
+function tune(){return (S.tune&&S.tune[S.bean])||1}
+// Shown relative to your own taste: 1.0 is where your ratings say the sweet spot is for these beans.
+function progress(w,t){const R=w/Math.max(S.dose,1);return (R*timeFactor(t)/center()+ageShift())/tune()}
+/* This shot's stop point. A slow pull (fine grind, humid day, late first drips) extracts more per gram,
+   so it reaches sweet sooner and stops lighter. A fast pull stops heavier. Uses the live flow to guess
+   when the cup will reach each weight. Limited to 20% either side of the recipe. */
+function shotTarget(t,w,flow){
+  let W=+S.yield;
+  for(let i=0;i<8;i++){const tStar=t+Math.max(0,W-w)/Math.max(flow,.3);W=(tune()-ageShift())*center()*S.dose/timeFactor(tStar)}
+  return clamp(W,S.yield*.8,S.yield*1.2);
+}
+function flavors(E){
+  const sour=1/(1+Math.exp((E-.72)/.1));
+  const sweet=Math.exp(-((E-1)**2)/(2*.17**2));
+  const bitter=1/(1+Math.exp(-(E-1.25)/.09));
+  return {sour,sweet,bitter};
+}
+function verdictFor(f){
+  if(f.sour>.7)return 'Sour and sharp';
+  if(f.bitter>.6)return 'Bitter, stop';
+  if(f.sweet>.8)return 'Sweet spot';
+  if(f.sour>f.bitter)return 'Getting sweeter';
+  return 'Turning bitter';
+}
+
+// ---------- gauge ----------
+const LO=.4,HI=1.6;const P=E=>{const a=Math.PI*(1-clamp((E-LO)/(HI-LO),0,1));return [150+120*Math.cos(a),150-120*Math.sin(a)]};
+function drawZone(){const [x1,y1]=P(.92),[x2,y2]=P(1.08);$('zone').setAttribute('d',`M${x1.toFixed(1)} ${y1.toFixed(1)} A120 120 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`)}
+function setNeedle(E){const deg=clamp((E-LO)/(HI-LO),0,1)*180-90;const n=$('needle');n.style.transformOrigin='150px 150px';n.style.transition='transform .2s';n.style.transform=`rotate(${deg}deg)`}
+function setBars(f){
+  const rows=[['Sour',f.sour,'var(--sour)'],['Sweet',f.sweet,'var(--sweet)'],['Bitter',f.bitter,'var(--bitter)']];
+  $('bars').innerHTML=rows.map(([n,v,c])=>`<div class="bar"><span>${n}</span><i><b style="width:${(v*100).toFixed(0)}%;background:${c}"></b></i><span>${(v*10).toFixed(0)}</span></div>`).join('');
+}
+
+// ---------- sound, speech, screen ----------
+let ac=null,wake=null;
+function unlockAudio(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume()}catch(e){}}
+document.addEventListener('pointerdown',unlockAudio,{passive:true});
+function beep(){
+  try{unlockAudio();[0,.45].forEach(d=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=900;g.gain.value=.3;o.connect(g).connect(ac.destination);o.start(ac.currentTime+d);o.stop(ac.currentTime+d+.3)})}catch(e){}
+  try{navigator.vibrate&&navigator.vibrate([350,120,350])}catch(e){}
+  try{const u=new SpeechSynthesisUtterance('Stop');u.rate=1.1;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}
+}
+async function keepAwake(on){
+  try{if(on&&!wake&&navigator.wakeLock&&document.visibilityState==='visible'){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>wake=null)}
+    else if(!on&&wake){await wake.release();wake=null}}catch(e){}
+}
+
+// ---------- camera ----------
+let stream=null,camOn=false,camErr=null,track=null;
+const video=$('video');
+async function startCam(){
+  if(camOn||!navigator.mediaDevices?.getUserMedia){if(!navigator.mediaDevices?.getUserMedia)camErr='nocam';updateUI();return}
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});
+    video.srcObject=stream;await video.play();camOn=true;camErr=null;track=stream.getVideoTracks()[0];
+    setupZoom();placeBoxes();
+  }catch(e){camErr=e&&e.name==='NotAllowedError'?'denied':'nocam'}
+  updateUI();
+}
+function stopCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}camOn=false;track=null}
+function setupZoom(){
+  try{const c=track.getCapabilities?.();if(c&&c.zoom&&c.zoom.max>c.zoom.min){const z=$('zoom');z.min=c.zoom.min;z.max=Math.min(c.zoom.max,8);z.step=c.zoom.step||.1;z.value=clamp(S.zoom||1,c.zoom.min,z.max);$('zoomWrap').hidden=false;track.applyConstraints({advanced:[{zoom:+z.value}]}).catch(()=>{})}}catch(e){}
+}
+$('zoom').oninput=e=>{S.zoom=+e.target.value;try{track.applyConstraints({advanced:[{zoom:S.zoom}]})}catch(err){}save()};
+
+// boxes are stored as fractions of the video frame
+function placeBoxes(){
+  [['timer','boxT'],['scale','boxS']].forEach(([k,id])=>{const b=S.boxes[k],el=$(id);if(!b){el.hidden=true;return}el.hidden=false;
+    el.style.left=b.x*100+'%';el.style.top=b.y*100+'%';el.style.width=b.w*100+'%';el.style.height=b.h*100+'%'});
+}
+let drawing='timer',drag=null;
+$('drawT').onclick=()=>{drawing='timer';$('drawT').classList.add('sel');$('drawS').classList.remove('sel');hint('Drag over the timer numbers on your machine')};
+$('drawS').onclick=()=>{drawing='scale';$('drawS').classList.add('sel');$('drawT').classList.remove('sel');hint('Drag over the numbers on your scale')};
+$('clearT').onclick=()=>{S.boxes.timer=null;save();placeBoxes();updateUI()};
+$('clearS').onclick=()=>{S.boxes.scale=null;save();placeBoxes();updateUI()};
+function hint(t){const h=$('stageHint');h.textContent=t;h.hidden=!t}
+const stage=$('stage');
+stage.addEventListener('pointerdown',e=>{if(current!=='setup')return;const r=stage.getBoundingClientRect();drag={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};stage.setPointerCapture(e.pointerId)});
+stage.addEventListener('pointermove',e=>{if(!drag)return;const r=stage.getBoundingClientRect();const x=clamp((e.clientX-r.left)/r.width,0,1),y=clamp((e.clientY-r.top)/r.height,0,1);
+  S.boxes[drawing]={x:Math.min(drag.x,x),y:Math.min(drag.y,y),w:Math.abs(x-drag.x),h:Math.abs(y-drag.y)};placeBoxes()});
+stage.addEventListener('pointerup',()=>{if(!drag)return;drag=null;const b=S.boxes[drawing];if(b&&(b.w<.03||b.h<.02))S.boxes[drawing]=null;
+  placeBoxes();resetReads();save();hint('');updateUI()});
+['tStyle','sStyle'].forEach((id,i)=>$(id).onchange=e=>{S.style[i?'scale':'timer']=e.target.value;save();resetReads()});
+
+// ---------- reading the displays ----------
+const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
+let lastRead={timer:null,scale:null},dotSeen=0,dotMissing=0;
+function resetReads(){dotSeen=0;dotMissing=0;tracker=null}
+function grab(b){
+  const W=video.videoWidth,H=video.videoHeight;if(!W||!b)return null;
+  const sx=b.x*W,sy=b.y*H,sw=Math.max(4,b.w*W),sh=Math.max(4,b.h*H),h=Math.min(96,Math.round(sh)),w=Math.min(480,Math.max(8,Math.round(sw/sh*h)));
+  cv.width=w;cv.height=h;cx.drawImage(video,sx,sy,sw,sh,0,0,w,h);
+  const d=cx.getImageData(0,0,w,h).data,g=new Uint8Array(w*h);
+  for(let i=0;i<w*h;i++)g[i]=(d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11)|0;
+  return {g,w,h};
+}
+function showPreview(canvas,r){
+  if(!r||!r.bin)return;canvas.width=r.w;canvas.height=r.h;const c=canvas.getContext('2d'),im=c.createImageData(r.w,r.h);
+  for(let i=0;i<r.w*r.h;i++){const v=r.bin[i]?255:0;im.data[i*4]=im.data[i*4+1]=im.data[i*4+2]=v;im.data[i*4+3]=255}c.putImageData(im,0,0);
+}
+function readBox(k){
+  const b=S.boxes[k];if(!b||!camOn)return {val:null,text:''};
+  const img=grab(b);if(!img)return {val:null,text:''};
+  const r=readDisplay(img.g,img.w,img.h,{style:S.style[k]});
+  if(current==='setup')showPreview(k==='timer'?$('pvT'):$('pvS'),r);
+  let v=r.conf>=.3?r.value:null;
+  if(k==='scale'&&v!=null){
+    // Scales show tenths. If the decimal point usually shows but was missed this time, put it back.
+    if(r.text.includes('.'))dotSeen++;else dotMissing++;
+    if(!r.text.includes('.')&&dotSeen>5&&dotSeen>dotMissing*2&&/^-?\d{2,}$/.test(r.text))v=v/10;
+  }
+  return {val:v,text:r.text};
+}
+
+// ---------- shot tracking ----------
+let tracker=null,phase='idle',result=null,manual=false,t0=0;
+function cfg(){return {useTimer:camOn&&!!S.boxes.timer,useScale:camOn&&!!S.boxes.scale,target:+S.yield,flow:S.flow||S.yield/Math.max(S.ttime-S.drip,10),afterDrip:S.afterDrip,drip:+S.drip,
+  targetFn:(t,w,f)=>shotTarget(t,w,f)}}
+function ensureTracker(){if(!tracker){tracker=new ShotTracker(cfg())}else if(phase==='idle')tracker.cfg=cfg();return tracker}
+function auto(){const c=cfg();return c.useTimer||c.useScale}
+let readTimer=0;
+function readLoop(){
+  clearTimeout(readTimer);
+  const now=performance.now();
+  if(camOn&&(current==='brew'||current==='setup')){
+    const t=readBox('timer'),s=readBox('scale');lastRead={timer:t,scale:s};
+    $('rdT').textContent=S.boxes.timer?(t.val!=null?t.val:(t.text||'nothing yet')):'no box';
+    $('rdS').textContent=S.boxes.scale?(s.val!=null?s.val.toFixed(1)+' g':(s.text||'nothing yet')):'no box';
+    if(current==='brew'||phase!=='idle'){
+      const tr=ensureTracker();
+      if(!manual)tr.feed(now,t.val,s.val);else if(tr.cfg.useScale)tr.scale.push(s.val,now);
+      handle(tr.take());
+    }
+    renderLive();
+  }
+  readTimer=setTimeout(readLoop,phase==='brew'||phase==='settle'?90:160);
+}
+function handle(evts){
+  for(const e of evts){
+    if(e.type==='start'){phase='brew';result=null;$('gaugeCard').classList.remove('flash');keepAwake(true);if(current!=='brew')show('brew');updateUI()}
+    if(e.type==='alert'){beep();$('gaugeCard').classList.add('flash')}
+    if(e.type==='stopped'){phase='settle';$('gaugeCard').classList.remove('flash');updateUI()}
+    if(e.type==='done'){phase='idle';manual=false;result=e;openRating(e);syncSetup();updateUI()}
+  }
+}
+function startManual(){
+  unlockAudio();const tr=ensureTracker();tr.cfg=cfg();manual=!auto();t0=performance.now();
+  tr.start(performance.now(),'manual');handle(tr.take());
+}
+function stopManual(){
+  const tr=ensureTracker();if(phase!=='brew')return;tr.stopWhy='manual';tr.stop(performance.now(),'manual');handle(tr.take());
+  if(!tr.cfg.useScale){tr.finish(performance.now(),'manual');handle(tr.take())}
+}
+// Without the camera the tracker still needs time to move along
+setInterval(()=>{if(manual&&tracker&&(phase==='brew'||phase==='settle')){tracker.feed(performance.now(),null,null);handle(tracker.take())}},100);
+
+function frame(){
+  const now=performance.now();
+  let t=0,w=0;
+  if(tracker&&(phase==='brew'||phase==='settle')){t=tracker.time(now);w=tracker.weight(now)}
+  else if(lastRead.scale&&lastRead.scale.val!=null)w=Math.max(0,lastRead.scale.val);
+  if(lastRead.timer&&lastRead.timer.val!=null&&phase==='idle')t=lastRead.timer.val;
+  $('tTime').textContent=(t||0).toFixed(1);$('tWeight').textContent=(w||0).toFixed(1);
+  if(phase==='brew'||phase==='settle'){
+    const E=progress(w,t),f=flavors(E);setNeedle(E);setBars(f);
+    if(tracker.liveTarget)$('tTarget').textContent=tracker.liveTarget.toFixed(1);
+    $('verdict').textContent=phase==='settle'?'Waiting for the last drips':tracker.alerted?'STOP NOW':w<.5?'Waiting for first drips':verdictFor(f);
+  }else $('verdict').textContent=idleMessage();
+  requestAnimationFrame(frame);
+}
+function idleMessage(){
+  if(camErr==='denied')return 'Camera is blocked';
+  if(!camOn&&!camErr)return 'Starting camera';
+  if(!auto())return camOn?'Draw your boxes in Setup':'Tap Start with your machine';
+  const tr=tracker;if(tr&&!tr.armed){
+    const c=tr.cfg;
+    if(c.useScale&&(tr.scale.val==null))return 'Looking for the scale';
+    if(c.useScale&&Math.abs(tr.scale.val)>=1)return 'Zero the scale with the cup on';
+    if(c.useTimer&&tr.timer.val!=null&&tr.timer.val>1)return 'Waiting for the timer to reset';
+  }
+  return 'Ready. Start your shot';
+}
+function renderLive(){
+  const parts=[];
+  if(S.boxes.timer)parts.push(`<span class="chip">Timer <b>${lastRead.timer?.val!=null?lastRead.timer.val:'-'}</b></span>`);
+  if(S.boxes.scale)parts.push(`<span class="chip">Scale <b>${lastRead.scale?.val!=null?lastRead.scale.val.toFixed(1):'-'}</b></span>`);
+  $('brewLive').innerHTML=parts.join('');
+}
+
+// ---------- rating + coaching ----------
+function openRating(e){
+  $('resW').textContent=e.yield.toFixed(1)+' g';$('resT').textContent='in '+e.time.toFixed(0)+' s'+(e.alerted?'':'');
+  $('rYield').value=e.yield.toFixed(1);$('rTime').value=e.time.toFixed(1);
+  $('rGrind').value=S.grind;$('rDose').value=S.dose;$('rSweet').value=3;$('rNotes').value='';
+  keepAwake(false);show('rate');
+}
+function coach(sh){
+  if(sh.taste===0)return `<strong>Dialed in.</strong> Keep grind ${esc(sh.grind||'as is')}. The app will keep picking each shot's stop point the same way.`;
+  if(sh.taste<0){
+    if(sh.time<S.ttime-4)return `<strong>Grind finer.</strong> It ran fast (${sh.time.toFixed(0)} s) and tasted sour. Go one step finer. The stop point also moves a little later.`;
+    return `<strong>Stop point moves later.</strong> Timing was fine but it was sour, so next shots run a bit longer.`;
+  }
+  if(sh.time>S.ttime+5)return `<strong>Grind coarser.</strong> It ran slow (${sh.time.toFixed(0)} s) and tasted bitter. Go one step coarser. The stop point also moves a little earlier.`;
+  return `<strong>Stop point moves earlier.</strong> Timing was fine but it was bitter, so next shots stop a bit sooner.`;
+}
+function saveRating(taste){
+  const sh={id:'shot-'+Date.now(),at:new Date().toISOString(),bean:S.bean,roast:S.roast,
+    yield:+$('rYield').value||0,time:+$('rTime').value||0,taste,sweet:+$('rSweet').value,
+    grind:$('rGrind').value.trim(),dose:+$('rDose').value||S.dose,notes:$('rNotes').value.trim(),age:ageDays(),
+    auto:!!(result&&result.why!=='manual'),dripT:result?.dripT??null,target:result?.target??null};
+  // learn flow and how much drips in after the pump stops
+  if(sh.yield>5&&sh.time>S.drip+5){const f=sh.yield/(sh.time-S.drip);S.flow=S.flow?S.flow*.6+f*.4:f}
+  if(result&&result.afterDrip!=null&&result.afterDrip>=0&&result.afterDrip<8)S.afterDrip=+(S.afterDrip==null?result.afterDrip:S.afterDrip*.6+result.afterDrip*.4).toFixed(1);
+  // Learn where your sweet spot is: bitter moves the stop point earlier, sour moves it later.
+  S.tune=S.tune||{};S.tune[S.bean]=+clamp(tune()-.035*sh.taste,.85,1.15).toFixed(3);
+  S.grind=sh.grind;S.dose=sh.dose;
+  S.shots.unshift(sh);sh.tip=coach(sh);result=null;
+  save();tracker=null;syncSetup();renderShots();show('shots');
+}
+document.querySelectorAll('#tasteBtns button').forEach(b=>b.onclick=()=>saveRating(+b.dataset.t));
+$('skipBtn').onclick=()=>{result=null;tracker=null;show('brew')};
+
+function renderShots(){
+  const list=S.shots.filter(s=>!S.bean||s.bean===S.bean);
+  $('shotsTitle').textContent=S.bean?S.bean:'Shots';
+  if(S.shots[0]?.tip){$('tip').hidden=false;$('tip').innerHTML='Next shot: '+S.shots[0].tip}else $('tip').hidden=true;
+  if(!list.length){$('shotList').innerHTML='<p class="small">No shots yet for these beans. Pull one and rate it.</p>';return}
+  const best=list.filter(s=>s.taste===0).sort((a,b)=>b.sweet-a.sweet)[0];
+  const words=['Very sour','Sour','Just right','Bitter','Very bitter'];
+  $('shotList').innerHTML=list.slice(0,60).map(s=>{const dt=new Date(s.at);return `<div class="shot">
+    <div><strong>${s.dose} g to ${s.yield} g, ${(+s.time).toFixed(0)} s</strong>${s.target?` <span class="small">(stop point ${(+s.target).toFixed(1)} g)</span>`:''}${s===best?' <span class="chip good">Best</span>':''}<br>
+    <span class="small">${words[s.taste+2]}, sweetness ${s.sweet}/5${s.grind?', grind '+esc(s.grind):''}${s.notes?', '+esc(s.notes):''}</span></div>
+    <div class="small">${dt.toLocaleDateString(undefined,{month:'short',day:'numeric'})}</div></div>`}).join('');
+}
+$('exportBtn').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));a.download='shot-coach-backup.json';a.click()};
+$('importBtn').onclick=()=>$('importFile').click();
+$('importFile').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!d||!Array.isArray(d.shots))throw 0;
+  const have=new Set(S.shots.map(s=>s.id));const add=d.shots.filter(s=>!have.has(s.id));S.shots=S.shots.concat(add).sort((a,b)=>b.at.localeCompare(a.at));
+  save();renderShots();alertMsg(`Loaded ${add.length} shot${add.length===1?'':'s'}.`)}catch(err){alertMsg('That file is not a Shot Coach backup.')}};
+function alertMsg(t){$('shotsTitle').textContent=t;setTimeout(renderShots,2500)}
+
+// ---------- setup ----------
+function syncSetup(){
+  $('sBean').value=S.bean;$('sRoast').value=S.roast;$('sGrind').value=S.grind;$('sDose').value=S.dose;$('sYield').value=S.yield;$('sTime').value=S.ttime;$('sDrip').value=S.drip;$('sMachine').value=S.machine;
+  $('tStyle').value=S.style.timer;$('sStyle').value=S.style.scale;
+  if(phase==='idle')$('tTarget').textContent=shotTarget(S.ttime,0,S.yield/Math.max(S.ttime-S.drip,10)).toFixed(0);
+  $('ratio').textContent='1:'+(S.yield/S.dose).toFixed(1);
+  const a=ageDays(),c=$('ageChip');
+  if(a==null){c.textContent='Set roast date';c.className='chip'}
+  else{c.textContent=`Roasted ${a} day${a===1?'':'s'} ago`+(a<5?', resting':a<=21?', peak':a<=35?', fading':', stale');c.className='chip '+(a>=5&&a<=21?'good':'warn')}
+  drawZone();if(phase==='idle'){setNeedle(LO);setBars(flavors(LO))}
+}
+$('setupSave').onclick=()=>{
+  const newBean=$('sBean').value.trim();
+  if(newBean!==S.bean){S.flow=null}
+  Object.assign(S,{bean:newBean,roast:$('sRoast').value,grind:$('sGrind').value.trim(),dose:+$('sDose').value||19,yield:+$('sYield').value||47,ttime:+$('sTime').value||25,drip:+$('sDrip').value||5,machine:$('sMachine').value.trim()});
+  save();tracker=null;syncSetup();renderShots();show('brew');
+};
+$('presetBtn').onclick=()=>{$('sBean').value='Onyx Monarch';$('sDose').value=19;$('sYield').value=47;$('sTime').value=25;$('sDrip').value=5;$('ratio').textContent='1:2.5'};
+['sDose','sYield'].forEach(i=>$(i).addEventListener('input',()=>{$('ratio').textContent='1:'+((+$('sYield').value||0)/(+$('sDose').value||1)).toFixed(1)}));
+
+// ---------- views ----------
+let current='brew';
+function show(v){
+  current=v;
+  document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));
+  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  if(v==='brew')$('brewSlot').appendChild(stage);
+  if(v==='setup'){$('setupSlot').appendChild(stage);hint(S.boxes.timer||S.boxes.scale?'':'Pick a box below, then drag over the numbers')}else hint('');
+  if(v==='brew'||v==='setup'){startCam();keepAwake(v==='brew')}
+  else if(phase==='idle'){stopCam();keepAwake(false)}
+  scrollTo(0,0);updateUI();
+}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{if(phase!=='brew'&&phase!=='settle')show(b.dataset.v)});
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='hidden'){if(phase==='idle')stopCam()}
+  else if(current==='brew'||current==='setup'){startCam();if(current==='brew')keepAwake(true)}
+});
+
+function updateUI(){
+  placeBoxes();
+  const ctrl=$('ctrl');
+  if(phase==='brew')ctrl.innerHTML='<button class="stop" id="stopBtn">Stop</button>';
+  else if(phase==='settle')ctrl.innerHTML='';
+  else ctrl.innerHTML='<button id="startBtn">Start by hand</button>';
+  $('stopBtn')&&($('stopBtn').onclick=stopManual);$('startBtn')&&($('startBtn').onclick=startManual);
+  $('wLabel').textContent=camOn&&S.boxes.scale?'grams (scale)':'grams (est.)';
+  $('tLabel').textContent=camOn&&S.boxes.timer?'seconds (machine)':'seconds';
+  $('brewCamCard').style.display=camOn?'':'none';
+  let note='';
+  if(camErr==='denied')note='The camera is blocked for this page. Allow it in Chrome (tap the icon left of the address, then Permissions), or use Start by hand.';
+  else if(camErr==='nocam')note='No camera here, so the app runs on a timer and estimates the weight. Use Start by hand.';
+  else if(camOn&&!auto())note='Go to Setup and draw a box over the timer and one over the scale.';
+  else if(camOn)note='Hands free: start your shot as usual. The app starts itself, says stop, and grabs the final weight.';
+  $('modeNote').textContent=note;
+  $('startBtn')&&($('startBtn').className=auto()?'':'main',$('startBtn').textContent=auto()?'Start by hand':'Start shot');
+}
+
+syncSetup();renderShots();
+if(!S.roast&&!S.shots.length&&!S.boxes.timer&&!S.boxes.scale)show('setup');else show('brew');
+readLoop();requestAnimationFrame(frame);
+window.__shotCoach={get tracker(){return tracker},get phase(){return phase}};
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
