@@ -147,9 +147,7 @@ function decode(scores) {
 /* Read a seven-segment number from a grayscale crop.
    opts.style: 'auto' | 'lit' (glowing digits on dark) | 'dark' (dark digits on light LCD)
    opts.skew: number or 'auto' */
-function readDisplay(gray, w, h, opts) {
-  opts = opts || {};
-  const H = 64, r = resize(gray, w, h, H);
+function readOnce(r, H, opts) {
   const { bin: b0, lit } = binarize(r.g, r.w, H, opts.style || 'auto');
   const skew = typeof opts.skew === 'number' ? opts.skew : bestSkew(b0, r.w, H);
   const { bin, w: W } = shear(b0, r.w, H, skew);
@@ -198,12 +196,21 @@ function readDisplay(gray, w, h, opts) {
   const cw = Math.max(ch * .48, sane.length ? Math.max(...sane.map(g => g.w)) : 0);
   const items = [];
   let conf = 1;
+  // Two digits that touch (small gap on the display) come out as one wide blob: cut it into equal parts.
+  for (let i = digits.length - 1; i >= 0; i--) {
+    const g = digits[i], n = Math.round(g.w / (cw * 1.12));
+    if (g.w > cw * 1.6 && n >= 2) {
+      const part = g.w / n, pieces = [];
+      for (let k = 0; k < n; k++) { const a = Math.round(g.x0 + k * part), b = Math.round(g.x0 + (k + 1) * part) - 1; pieces.push({ x0: a, x1: b, w: b - a + 1 }); }
+      digits.splice(i, 1, ...pieces);
+    }
+  }
   for (const g of digits) {
     let x0 = g.x0, w0 = g.w;
     if (g.w < cw * .95) { x0 = g.x1 - cw + 1; w0 = cw; } // 1, 3 and 7 have no left-hand segments
     x0 = Math.max(0, x0); w0 = Math.min(w0, W - x0);
     const scores = SEGS.map(s => segScore(bin, W, x0, top, w0, ch, s));
-    const d = decode(scores); conf = Math.min(conf, d.conf);
+    const d = decode(scores);
     items.push({ x: (g.x0 + g.x1) / 2, x0: g.x0, x1: g.x1, ch: d.ch, scores });
   }
   // Decimal point: ink on the baseline in a gap between digits.
@@ -231,6 +238,18 @@ function readDisplay(gray, w, h, opts) {
   const first = items[0].x, last = items[items.length - 1].x;
   dotItems.filter(d => d.x > first && d.x < last).forEach(d => items.push(d));
   items.sort((a, b) => a.x - b.x);
+  // Unit letters or icons next to the number ("g", "s", a cup symbol) don't decode: drop them from the ends.
+  // Only when set apart by a clear gap, so a digit that is merely hard to read is never dropped.
+  const apart = (a, b) => a && b && a.x0 != null && b.x1 != null && a.x0 - b.x1 > cw * .45;
+  for (;;) {
+    const n = items.length, last = items[n - 1];
+    if (!n) break;
+    if (/[.:-]/.test(last.ch) || (last.ch === '?' && n > 1 && apart(last, items.filter(i => i.x1 != null && i !== last).pop()))) { items.pop(); continue; }
+    break;
+  }
+  while (items.length && (/[.:]/.test(items[0].ch) || (items[0].ch === '?' && items.length > 1 && apart(items.find(i => i.x0 != null && i !== items[0]), items[0])))) items.shift();
+  items.forEach(i => { if (i.scores) conf = Math.min(conf, decode(i.scores).conf); });
+  if (!items.length) conf = 0;
   let text = items.map(i => i.ch).join('').replace(/:+/g, ':').replace(/\.+/g, '.').replace(/[.:](?=[.:])/g, '');
   let value = null;
   if (!/[?]/.test(text) && /\d/.test(text)) {
@@ -241,6 +260,29 @@ function readDisplay(gray, w, h, opts) {
   }
   if (value == null) conf = 0;
   return { text, value, conf, lit, skew, bin, w: W, h: H, items, cw, top, ch };
+}
+
+/* Read a seven-segment number from a grayscale crop. Tries a few ways (slant, light or dark digits)
+   and keeps the most confident valid reading. */
+function readDisplay(gray, w, h, opts) {
+  opts = opts || {};
+  const H = 64, r = resize(gray, w, h, H);
+  const tries = [opts];
+  if (typeof opts.skew !== 'number') tries.push(Object.assign({}, opts, { skew: 0 }));
+  let best = null;
+  for (const o of tries) {
+    const res = readOnce(r, H, o);
+    if (!best || (res.value != null && (best.value == null || res.conf > best.conf))) best = res;
+    if (best.value != null && best.conf >= .6) return best;
+  }
+  if ((opts.style || 'auto') === 'auto') {
+    for (const st of ['lit', 'dark']) {
+      if (best.value != null && best.lit === (st === 'lit')) continue;
+      const res = readOnce(r, H, Object.assign({}, opts, { style: st }));
+      if (res.value != null && (best.value == null || res.conf > best.conf)) best = res;
+    }
+  }
+  return best;
 }
 
 // ---------- filters that turn noisy reads into trustworthy numbers ----------

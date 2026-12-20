@@ -323,7 +323,7 @@ function readBox(k){
   const img=grab(b);if(!img)return {val:null,text:''};
   const r=readDisplay(img.g,img.w,img.h,{style:S.style[k]});
   if(current==='setup')showPreview(k==='timer'?$('pvT'):$('pvS'),r);
-  let v=r.conf>=.3?r.value:null;
+  let v=r.conf>=.2?r.value:null;
   if(k==='scale'&&v!=null){
     // Scales show tenths. If the decimal point usually shows but was missed this time, put it back.
     if(r.text.includes('.'))dotSeen++;else dotMissing++;
